@@ -1,0 +1,26 @@
+{
+  // Prefer GitHub Copilot models for general startup-time routing.
+  "categories": {
+    "quick": {
+      "model": "github-copilot/gemini-3-flash-preview"
+    },
+    "writing": {
+      "model": "github-copilot/claude-sonnet-4.6"
+    },
+    "ultrabrain": {
+      "fallback_models": [
+        "github-copilot/gpt-5.4",
+        "github-copilot/claude-opus-4.6",
+        "zai-coding-plan/glm-5"
+      ]
+    }
+  },
+  "agents": {
+    "oracle": {
+      "model": "github-copilot/gpt-5.4"
+    },
+    "explore": {
+      "model": "github-copilot/gemini-3-flash-preview"
+    }
+  }
+}

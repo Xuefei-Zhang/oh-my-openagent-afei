@@ -1,0 +1,44 @@
+{
+  // Route by task strength instead of one provider family.
+  "categories": {
+    "quick": {
+      "model": "opencode-go/minimax-m2.5"
+    },
+    "writing": {
+      "model": "opencode-go/kimi-k2.5"
+    },
+    "visual-engineering": {
+      "fallback_models": [
+        "github-copilot/gemini-3.1-pro-preview",
+        "zai-coding-plan/glm-5"
+      ]
+    },
+    "ultrabrain": {
+      "fallback_models": [
+        "github-copilot/gpt-5.4",
+        "zai-coding-plan/glm-5"
+      ]
+    }
+  },
+  "agents": {
+    "oracle": {
+      "fallback_models": [
+        "github-copilot/gpt-5.4",
+        "zai-coding-plan/glm-5"
+      ]
+    },
+    "librarian": {
+      "fallback_models": [
+        "zai-coding-plan/glm-5",
+        "opencode-go/kimi-k2.5",
+        "github-copilot/claude-sonnet-4.6"
+      ]
+    },
+    "explore": {
+      "fallback_models": [
+        "github-copilot/gemini-3-flash-preview",
+        "opencode-go/minimax-m2.5"
+      ]
+    }
+  }
+}
