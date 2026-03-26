@@ -154,6 +154,15 @@ export function loadPluginConfig(
   directory: string,
   ctx: unknown
 ): OhMyOpenCodeConfig {
+  const overrideConfigPath = process.env.OH_MY_OPENCODE_CONFIG_PATH?.trim();
+  if (overrideConfigPath) {
+    const overrideConfig = loadConfigFromPath(overrideConfigPath, ctx);
+    if (overrideConfig) {
+      log("Using OH_MY_OPENCODE_CONFIG_PATH override", { overrideConfigPath });
+      return overrideConfig;
+    }
+  }
+
   // User-level config path - prefer .jsonc over .json
   const configDir = getOpenCodeConfigDir({ binary: "opencode" });
   const userBasePath = path.join(configDir, "oh-my-opencode");
