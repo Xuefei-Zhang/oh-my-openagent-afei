@@ -1,6 +1,6 @@
 // bin/platform.test.ts
 import { describe, expect, test } from "bun:test";
-import { getBinaryPath, getPlatformPackage, getPlatformPackageCandidates } from "./platform.js";
+import { getAliasPrefixedArgv, getBinaryPath, getPlatformPackage, getPlatformPackageCandidates } from "./platform.js";
 
 describe("getPlatformPackage", () => {
   // #region Darwin platforms
@@ -199,5 +199,27 @@ describe("getPlatformPackageCandidates", () => {
 
     // #then baseline fallback is not included
     expect(result).toEqual(["oh-my-opencode-linux-arm64"]);
+  });
+});
+
+describe("getAliasPrefixedArgv", () => {
+  test("prepends profile-run arguments for omo-copilot", () => {
+    const result = getAliasPrefixedArgv("omo-copilot", ["Fix this bug"]);
+    expect(result).toEqual(["profile-run", "--profile", "copilot", "Fix this bug"]);
+  });
+
+  test("prepends profile-run arguments for omo-codeplan", () => {
+    const result = getAliasPrefixedArgv("omo-codeplan", []);
+    expect(result).toEqual(["profile-run", "--profile", "codeplan"]);
+  });
+
+  test("prepends profile-run arguments for omo-hybrid", () => {
+    const result = getAliasPrefixedArgv("omo-hybrid", ["--directory", "/tmp/project"]);
+    expect(result).toEqual(["profile-run", "--profile", "hybrid", "--directory", "/tmp/project"]);
+  });
+
+  test("leaves argv unchanged for the main binary name", () => {
+    const result = getAliasPrefixedArgv("oh-my-opencode", ["doctor"]);
+    expect(result).toEqual(["doctor"]);
   });
 });

@@ -80,3 +80,18 @@ export function getBinaryPath(pkg, platform) {
   const ext = platform === "win32" ? ".exe" : "";
   return `${pkg}/bin/oh-my-opencode${ext}`;
 }
+
+export function getAliasPrefixedArgv(invokedName, argv) {
+  const aliasProfileMap = {
+    "omo-copilot": "copilot",
+    "omo-codeplan": "codeplan",
+    "omo-hybrid": "hybrid",
+  };
+
+  const profile = aliasProfileMap[invokedName];
+  if (!profile) {
+    return argv;
+  }
+
+  return ["profile-run", "--profile", profile, ...argv];
+}
