@@ -5,6 +5,7 @@ import { resolveMessageContext } from "../../features/hook-message-injector"
 import { getSessionAgent } from "../../features/claude-code-session-state"
 import { log } from "../../shared/logger"
 import { getMessageDir } from "../../shared/opencode-message-dir"
+import { getSessionModelPreference } from "../../shared/session-model-state"
 
 export async function resolveParentContext(
   ctx: ToolContextWithMetadata,
@@ -37,11 +38,13 @@ export async function resolveParentContext(
         ...(prevMessage.model.variant ? { variant: prevMessage.model.variant } : {}),
       }
     : undefined
+  const preferredModel = getSessionModelPreference(ctx.sessionID)
 
   return {
     sessionID: ctx.sessionID,
     messageID: ctx.messageID,
     agent: parentAgent,
     model: parentModel,
+    preferredModel,
   }
 }

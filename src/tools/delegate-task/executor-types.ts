@@ -20,6 +20,7 @@ export interface ParentContext {
   messageID: string
   agent?: string
   model?: { providerID: string; modelID: string; variant?: string }
+  preferredModel?: { providerID: string; modelID: string; variant?: string }
 }
 
 export interface SessionMessage {
