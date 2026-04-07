@@ -7,6 +7,7 @@ const afterEachFn = bunTest.afterEach
 
 const { executeBackgroundTask } = require("./background-task")
 const { __setTimingConfig, __resetTimingConfig } = require("./timing")
+const { clearSessionModel, getSessionModelPreference } = require("../../shared/session-model-state")
 
 describeFn("executeBackgroundTask output/session metadata compatibility", () => {
   beforeEachFn(() => {
@@ -19,6 +20,9 @@ describeFn("executeBackgroundTask output/session metadata compatibility", () => 
 
   afterEachFn(() => {
     __resetTimingConfig()
+    clearSessionModel("ses_sub_123")
+    clearSessionModel("ses_late_123")
+    clearSessionModel("ses_permission_123")
   })
 
   testFn("does not emit synthetic pending session metadata when session id is unresolved", async () => {
@@ -200,5 +204,47 @@ describeFn("executeBackgroundTask output/session metadata compatibility", () => 
     expectFn(launchCalls[0].sessionPermission).toEqual([
       { permission: "question", action: "deny", pattern: "*" },
     ])
+  })
+
+  testFn("stores resolved background session model as a reusable session preference", async () => {
+    //#given
+    const manager = {
+      launch: async () => ({
+        id: "bg_resolved",
+        sessionID: "ses_sub_123",
+        description: "Resolved session",
+        agent: "explore",
+        status: "running",
+      }),
+      getTask: () => ({ sessionID: "ses_sub_123" }),
+    }
+
+    //#when
+    await executeBackgroundTask(
+      {
+        description: "Resolved session",
+        prompt: "check",
+        run_in_background: true,
+        load_skills: [],
+      },
+      {
+        sessionID: "ses_parent",
+        callID: "call_pref",
+        metadata: async () => {},
+        abort: new AbortController().signal,
+      },
+      { manager },
+      { sessionID: "ses_parent", messageID: "msg_pref" },
+      "explore",
+      { providerID: "zai-coding-plan", modelID: "qwen-max" },
+      undefined,
+      undefined,
+    )
+
+    //#then
+    expectFn(getSessionModelPreference("ses_sub_123")).toEqual({
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
   })
 })

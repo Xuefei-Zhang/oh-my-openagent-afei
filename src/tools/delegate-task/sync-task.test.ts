@@ -1,4 +1,5 @@
 const { describe, test, expect, beforeEach, afterEach, mock, spyOn } = require("bun:test")
+const { clearSessionModel, getSessionModelPreference } = require("../../shared/session-model-state")
 
 describe("executeSyncTask - cleanup on error paths", () => {
   let removeTaskCalls: string[] = []
@@ -56,6 +57,7 @@ describe("executeSyncTask - cleanup on error paths", () => {
     __resetTimingConfig()
 
     mock.restore()
+    clearSessionModel("ses_test_12345678")
     resetToastManager?.()
     resetToastManager = null
   })
@@ -281,6 +283,57 @@ describe("executeSyncTask - cleanup on error paths", () => {
     expect(removeTaskCalls[0]).toBe("sync_ses_test")
     expect(deleteCalls.length).toBe(1)
     expect(deleteCalls[0]).toBe("ses_test_12345678")
+  })
+
+  test("stores spawned sync session model as a reusable session preference", async () => {
+    const mockClient = {
+      session: {
+        create: async () => ({ data: { id: "ses_test_12345678" } }),
+      },
+    }
+
+    const { executeSyncTask } = require("./sync-task")
+
+    const deps = {
+      createSyncSession: async () => ({ ok: true, sessionID: "ses_test_12345678" }),
+      sendSyncPrompt: async () => null,
+      pollSyncSession: async () => null,
+      fetchSyncResult: async () => ({ ok: true as const, textContent: "Result" }),
+    }
+
+    await executeSyncTask(
+      {
+        prompt: "test prompt",
+        description: "test task",
+        category: "test",
+        load_skills: [],
+        run_in_background: false,
+      },
+      {
+        sessionID: "parent-session",
+        callID: "call-123",
+        metadata: () => {},
+      },
+      {
+        client: mockClient,
+        directory: "/tmp",
+        onSyncSessionCreated: null,
+      },
+      {
+        sessionID: "parent-session",
+      },
+      "test-agent",
+      { providerID: "zai-coding-plan", modelID: "qwen-max" },
+      undefined,
+      undefined,
+      undefined,
+      deps,
+    )
+
+    expect(getSessionModelPreference("ses_test_12345678")).toEqual({
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
   })
 })
 

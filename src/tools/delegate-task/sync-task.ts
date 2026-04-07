@@ -10,6 +10,7 @@ import { formatDuration } from "./time-formatter"
 import { formatDetailedError } from "./error-formatting"
 import { syncTaskDeps, type SyncTaskDeps } from "./sync-task-deps"
 import { setSessionFallbackChain, clearSessionFallbackChain } from "../../hooks/model-fallback/hook"
+import { setSessionModelPreference } from "../../shared/session-model-state"
 
 export async function executeSyncTask(
   args: DelegateTaskArgs,
@@ -64,6 +65,12 @@ export async function executeSyncTask(
     syncSubagentSessions.add(sessionID)
     setSessionAgent(sessionID, agentToUse)
     setSessionFallbackChain(sessionID, fallbackChain)
+    if (categoryModel) {
+      setSessionModelPreference(sessionID, {
+        providerID: categoryModel.providerID,
+        modelID: categoryModel.modelID,
+      })
+    }
 
     if (args.category) {
       SessionCategoryRegistry.register(sessionID, args.category)
