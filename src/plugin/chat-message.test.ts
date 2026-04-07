@@ -1,6 +1,10 @@
-import { describe, test, expect } from "bun:test"
+import { afterEach, describe, test, expect } from "bun:test"
 
 import { createChatMessageHandler } from "./chat-message"
+import {
+  clearSessionModel,
+  getSessionModelPreference,
+} from "../shared/session-model-state"
 
 type ChatMessagePart = { type: string; text?: string; [key: string]: unknown }
 type ChatMessageHandlerOutput = { message: Record<string, unknown>; parts: ChatMessagePart[] }
@@ -47,6 +51,10 @@ function createMockOutput(variant?: string): ChatMessageHandlerOutput {
 }
 
 describe("createChatMessageHandler - TUI variant passthrough", () => {
+  afterEach(() => {
+    clearSessionModel("test-session")
+  })
+
   test("first message: does not override TUI variant when user has no selection", async () => {
     //#given - first message, no user-selected variant
     const args = createMockHandlerArgs({ shouldOverride: true })
@@ -141,5 +149,60 @@ describe("createChatMessageHandler - TUI variant passthrough", () => {
     //#then
     expect(output.parts).toHaveLength(1)
     expect(output.parts[0].text).toContain("[BACKGROUND TASK COMPLETED]")
+  })
+
+  test("records the current session model as a reusable session preference", async () => {
+    //#given
+    const args = createMockHandlerArgs({ shouldOverride: false })
+    const handler = createChatMessageHandler(args)
+    const input = createMockInput("hephaestus", {
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
+    const output = createMockOutput()
+
+    //#when
+    await handler(input, output)
+
+    //#then
+    expect(getSessionModelPreference("test-session")).toEqual({
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
+  })
+
+  test("stores the final ultrawork override model as the reusable session preference", async () => {
+    //#given
+    const args = createMockHandlerArgs({
+      shouldOverride: false,
+      pluginConfig: {
+        agents: {
+          hephaestus: {
+            ultrawork: {
+              model: "zai-coding-plan/qwen-max",
+            },
+          },
+        },
+      },
+    })
+    const handler = createChatMessageHandler(args)
+    const input = createMockInput("hephaestus", {
+      providerID: "github-copilot",
+      modelID: "gpt-5.4",
+    })
+    const output = createMockOutput()
+    output.parts.push({
+      type: "text",
+      text: "Please run this in ultrawork mode.",
+    })
+
+    //#when
+    await handler(input, output)
+
+    //#then
+    expect(getSessionModelPreference("test-session")).toEqual({
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
   })
 })
