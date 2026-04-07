@@ -4,6 +4,7 @@ import { run } from "./run"
 import { getLocalVersion } from "./get-local-version"
 import { doctor } from "./doctor"
 import { createMcpOAuthCommand } from "./mcp-oauth"
+import { runWithProfile, resolveProfileName } from "./profile-runner"
 import type { InstallArgs } from "./types"
 import type { RunOptions } from "./run"
 import type { GetLocalVersionOptions } from "./get-local-version/types"
@@ -66,7 +67,37 @@ Model Providers (Priority: Native > Copilot > OpenCode Zen > Z.ai > Kimi):
   })
 
 program
-   .command("run <message>")
+  .command("profile-run [message]")
+  .allowUnknownOption()
+  .passThroughOptions()
+  .description("Run OpenCode with a startup-time routing profile overlay")
+  .requiredOption("--profile <name>", "Profile to use: copilot, codeplan, hybrid")
+  .option("-d, --directory <path>", "Working directory")
+  .addHelpText("after", `
+Examples:
+  $ bunx oh-my-opencode profile-run --profile copilot
+  $ bunx oh-my-opencode profile-run --profile codeplan "Fix this bug"
+  $ bunx oh-my-opencode profile-run --profile hybrid --directory /path/to/project "Implement feature X"
+
+Profiles:
+  copilot   Prefer GitHub Copilot-backed models
+  codeplan  Prefer Z.ai / OpenCode Go style models
+  hybrid    Route by task strengths across both ecosystems
+`)
+  .action(async (message: string | undefined, options, command) => {
+    const profile = resolveProfileName(options.profile)
+    const extraArgs = command.args.filter((arg: string) => arg !== message)
+    const exitCode = await runWithProfile({
+      profile,
+      directory: options.directory,
+      message,
+      extraArgs,
+    })
+    process.exit(exitCode)
+  })
+
+program
+  .command("run <message>")
    .allowUnknownOption()
    .passThroughOptions()
   .description("Run opencode with todo/background task completion enforcement")

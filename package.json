@@ -6,7 +6,10 @@
   "types": "dist/index.d.ts",
   "type": "module",
   "bin": {
-    "oh-my-opencode": "bin/oh-my-opencode.js"
+    "oh-my-opencode": "bin/oh-my-opencode.js",
+    "omo-copilot": "bin/omo-copilot.js",
+    "omo-codeplan": "bin/omo-codeplan.js",
+    "omo-hybrid": "bin/omo-hybrid.js"
   },
   "files": [
     "dist",

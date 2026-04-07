@@ -26,6 +26,26 @@ Follow the prompts to configure your Claude, ChatGPT, and Gemini subscriptions. 
 
 After you install it, you can read this [overview guide](./overview.md) to understand more.
 
+## Runtime Profile Switching
+
+If you keep multiple provider ecosystems connected at the same time, you can now launch OpenCode with a startup-time routing profile without editing your base config.
+
+Examples:
+
+```bash
+bunx oh-my-opencode profile-run --profile copilot
+bunx oh-my-opencode profile-run --profile codeplan "Fix this bug"
+bunx oh-my-opencode profile-run --profile hybrid "Implement feature X"
+```
+
+Profiles:
+
+- `copilot` - Prefer GitHub Copilot-backed models
+- `codeplan` - Prefer Z.ai / OpenCode Go style models
+- `hybrid` - Route by task strengths across both ecosystems
+
+This command does not rewrite your main `oh-my-opencode` config. It generates a temporary merged config for the current launch only.
+
 ## For LLM Agents
 
 > **IMPORTANT: Use `curl` to fetch this file, NOT WebFetch.** WebFetch summarizes content and loses critical flags like `--openai`, subscription questions, and max20 mode details. Always use:

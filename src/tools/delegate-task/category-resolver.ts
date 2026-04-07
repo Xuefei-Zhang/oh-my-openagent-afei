@@ -28,7 +28,8 @@ export async function resolveCategoryExecution(
   args: DelegateTaskArgs,
   executorCtx: ExecutorContext,
   inheritedModel: string | undefined,
-  systemDefaultModel: string | undefined
+  systemDefaultModel: string | undefined,
+  sessionModelPreference?: { providerID: string; modelID: string },
 ): Promise<CategoryResolutionResult> {
   const { client, userCategories, sisyphusJuniorModel } = executorCtx
 
@@ -107,6 +108,8 @@ Available categories: ${allCategoryNames}`,
       fallbackChain: requirement.fallbackChain,
       availableModels,
       systemDefaultModel,
+      preferredProviderID: sessionModelPreference?.providerID,
+      enforcePreferredProviderForExplicitModel: explicitCategoryModel === undefined && overrideModel === undefined,
     })
 
     if (resolution) {
@@ -186,7 +189,7 @@ Available categories: ${categoryNames.join(", ")}`,
     ?? parseModelString(actualModel ?? "")?.providerID
     ?? "opencode"
   const configuredFallbackChain = buildFallbackChainFromModels(
-    normalizedConfiguredFallbackModels,
+    normalizedConfiguredFallbackModels ?? (sessionModelPreference ? [`${sessionModelPreference.providerID}/${sessionModelPreference.modelID}`] : undefined),
     defaultProviderID,
   )
 

@@ -175,4 +175,95 @@ describe("resolveSubagentExecution", () => {
     ])
     cacheSpy.mockRestore()
   })
+
+  test("respects session provider preference when resolving subagent model", async () => {
+    //#given
+    const cacheSpy = spyOn(connectedProvidersCache, "readProviderModelsCache").mockReturnValue({
+      models: {
+        "github-copilot": ["gpt-5.4"],
+        "zai-coding-plan": ["qwen-max"],
+      },
+      connected: ["github-copilot", "zai-coding-plan"],
+      updatedAt: "2026-04-01T00:00:00.000Z",
+    })
+    const args = createBaseArgs({ subagent_type: "oracle" })
+    const executorCtx = createExecutorContext(
+      async () => ([
+        { name: "oracle", mode: "subagent", model: "github-copilot/gpt-5.4" },
+      ]),
+      {
+        agentOverrides: {
+          oracle: {
+            fallback_models: ["zai-coding-plan/qwen-max"],
+          },
+        } as ExecutorContext["agentOverrides"],
+      }
+    )
+
+    //#when
+    const result = await resolveSubagentExecution(
+      args,
+      executorCtx,
+      "sisyphus",
+      "deep",
+      { providerID: "zai-coding-plan", modelID: "qwen-max" },
+    )
+
+    //#then
+    expect(result.error).toBeUndefined()
+    expect(result.categoryModel).toEqual({
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
+    expect(result.fallbackChain).toEqual([
+      { providers: ["zai-coding-plan"], model: "qwen-max", variant: undefined },
+    ])
+    cacheSpy.mockRestore()
+  })
+
+  test("keeps explicit agent override model when it conflicts with session provider preference", async () => {
+    //#given
+    const cacheSpy = spyOn(connectedProvidersCache, "readProviderModelsCache").mockReturnValue({
+      models: {
+        "github-copilot": ["gpt-5.4"],
+        "zai-coding-plan": ["qwen-max"],
+      },
+      connected: ["github-copilot", "zai-coding-plan"],
+      updatedAt: "2026-04-01T00:00:00.000Z",
+    })
+    const args = createBaseArgs({ subagent_type: "oracle" })
+    const executorCtx = createExecutorContext(
+      async () => ([
+        { name: "oracle", mode: "subagent", model: "github-copilot/gpt-5.4" },
+      ]),
+      {
+        agentOverrides: {
+          oracle: {
+            model: "github-copilot/gpt-5.4",
+            fallback_models: ["zai-coding-plan/qwen-max"],
+          },
+        } as ExecutorContext["agentOverrides"],
+      }
+    )
+
+    //#when
+    const result = await resolveSubagentExecution(
+      args,
+      executorCtx,
+      "sisyphus",
+      "deep",
+      { providerID: "zai-coding-plan", modelID: "qwen-max" },
+    )
+
+    //#then
+    expect(result.error).toBeUndefined()
+    expect(result.categoryModel).toEqual({
+      providerID: "github-copilot",
+      modelID: "gpt-5.4",
+    })
+    expect(result.fallbackChain).toEqual([
+      { providers: ["zai-coding-plan"], model: "qwen-max", variant: undefined },
+    ])
+    cacheSpy.mockRestore()
+  })
 })

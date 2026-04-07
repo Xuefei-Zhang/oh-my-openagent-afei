@@ -20,15 +20,34 @@ export function resolveModelForDelegateTask(input: {
   fallbackChain?: FallbackEntry[]
   availableModels: Set<string>
   systemDefaultModel?: string
+  preferredProviderID?: string
+  enforcePreferredProviderForExplicitModel?: boolean
 }): { model: string; variant?: string } | undefined {
+  const allowedProviders = input.preferredProviderID ? new Set([input.preferredProviderID]) : undefined
+  const availableModels = allowedProviders
+    ? new Set(
+        Array.from(input.availableModels).filter((model) => {
+          const providerID = model.split("/")[0]
+          return allowedProviders.has(providerID)
+        }),
+      )
+    : input.availableModels
+
   const userModel = normalizeModel(input.userModel)
   if (userModel) {
-    return { model: userModel }
+    if (allowedProviders && input.enforcePreferredProviderForExplicitModel === true) {
+      const providerID = userModel.split("/")[0]
+      if (allowedProviders.has(providerID)) {
+        return { model: userModel }
+      }
+    } else {
+      return { model: userModel }
+    }
   }
 
   // Before provider cache is created (first run), skip model resolution entirely.
   // OpenCode will use its system default model when no model is specified in the prompt.
-  if (input.availableModels.size === 0 && !hasProviderModelsCache() && !hasConnectedProvidersCache()) {
+  if (availableModels.size === 0 && !hasProviderModelsCache() && !hasConnectedProvidersCache()) {
     return undefined
   }
 
@@ -36,13 +55,20 @@ export function resolveModelForDelegateTask(input: {
   const explicitHighBaseModel = categoryDefault ? getExplicitHighBaseModel(categoryDefault) : null
   const explicitHighModel = explicitHighBaseModel ? categoryDefault : undefined
   if (categoryDefault) {
-    if (input.availableModels.size === 0) {
-      return { model: categoryDefault }
+    if (availableModels.size === 0) {
+      if (!allowedProviders) {
+        return { model: categoryDefault }
+      }
+
+      const providerID = categoryDefault.split("/")[0]
+      if (allowedProviders.has(providerID)) {
+        return { model: categoryDefault }
+      }
     }
 
     const parts = categoryDefault.split("/")
     const providerHint = parts.length >= 2 ? [parts[0]] : undefined
-    const match = fuzzyMatchModel(categoryDefault, input.availableModels, providerHint)
+    const match = fuzzyMatchModel(categoryDefault, availableModels, providerHint)
     if (match) {
       if (isExplicitHighModel(categoryDefault) && match !== categoryDefault) {
         return { model: categoryDefault }
@@ -54,10 +80,19 @@ export function resolveModelForDelegateTask(input: {
 
   const userFallbackModels = input.userFallbackModels
   if (userFallbackModels && userFallbackModels.length > 0) {
-    if (input.availableModels.size === 0) {
-      const first = normalizeModel(userFallbackModels[0])
-      if (first) {
-        return { model: first }
+    if (availableModels.size === 0) {
+      for (const fallbackModel of userFallbackModels) {
+        const normalizedFallback = normalizeModel(fallbackModel)
+        if (!normalizedFallback) continue
+
+        if (allowedProviders) {
+          const providerID = normalizedFallback.split("/")[0]
+          if (!allowedProviders.has(providerID)) {
+            continue
+          }
+        }
+
+        return { model: normalizedFallback }
       }
     } else {
       for (const fallbackModel of userFallbackModels) {
@@ -66,7 +101,7 @@ export function resolveModelForDelegateTask(input: {
 
         const parts = normalizedFallback.split("/")
         const providerHint = parts.length >= 2 ? [parts[0]] : undefined
-        const match = fuzzyMatchModel(normalizedFallback, input.availableModels, providerHint)
+        const match = fuzzyMatchModel(normalizedFallback, availableModels, providerHint)
         if (match) {
           return { model: match }
         }
@@ -76,18 +111,24 @@ export function resolveModelForDelegateTask(input: {
 
   const fallbackChain = input.fallbackChain
   if (fallbackChain && fallbackChain.length > 0) {
-    if (input.availableModels.size === 0) {
-      const first = fallbackChain[0]
-      const provider = first?.providers?.[0]
-      if (provider) {
-        const transformedModelId = transformModelForProvider(provider, first.model)
-        return { model: `${provider}/${transformedModelId}`, variant: first.variant }
+    if (availableModels.size === 0) {
+      for (const entry of fallbackChain) {
+        const provider = entry.providers.find((entryProvider) =>
+          allowedProviders ? allowedProviders.has(entryProvider) : true,
+        )
+        if (provider) {
+          const transformedModelId = transformModelForProvider(provider, entry.model)
+          return { model: `${provider}/${transformedModelId}`, variant: entry.variant }
+        }
       }
     } else {
       for (const entry of fallbackChain) {
         for (const provider of entry.providers) {
+          if (allowedProviders && !allowedProviders.has(provider)) {
+            continue
+          }
           const fullModel = `${provider}/${entry.model}`
-          const match = fuzzyMatchModel(fullModel, input.availableModels, [provider])
+          const match = fuzzyMatchModel(fullModel, availableModels, [provider])
           if (match) {
             if (explicitHighModel && entry.variant === "high" && match === explicitHighBaseModel) {
               return { model: explicitHighModel }
@@ -97,7 +138,7 @@ export function resolveModelForDelegateTask(input: {
           }
         }
 
-        const crossProviderMatch = fuzzyMatchModel(entry.model, input.availableModels)
+        const crossProviderMatch = fuzzyMatchModel(entry.model, availableModels)
         if (crossProviderMatch) {
           if (explicitHighModel && entry.variant === "high" && crossProviderMatch === explicitHighBaseModel) {
             return { model: explicitHighModel }

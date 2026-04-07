@@ -5,7 +5,8 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { getPlatformPackageCandidates, getBinaryPath } from "./platform.js";
+import { basename } from "node:path";
+import { getPlatformPackageCandidates, getBinaryPath, getAliasPrefixedArgv } from "./platform.js";
 
 const require = createRequire(import.meta.url);
 
@@ -72,6 +73,8 @@ function getSignalExitCode(signal) {
 }
 
 function main() {
+  const invokedName = basename(process.argv[1] ?? "oh-my-opencode");
+  const forwardedArgv = getAliasPrefixedArgv(invokedName, process.argv.slice(2));
   const { platform, arch } = process;
   const libcFamily = getLibcFamily();
   const avx2Supported = supportsAvx2();
@@ -111,29 +114,29 @@ function main() {
   for (let index = 0; index < resolvedBinaries.length; index += 1) {
     const currentBinary = resolvedBinaries[index];
     const hasFallback = index < resolvedBinaries.length - 1;
-    const result = spawnSync(currentBinary.binPath, process.argv.slice(2), {
+    const aliasAwareResult = spawnSync(currentBinary.binPath, forwardedArgv, {
       stdio: "inherit",
     });
 
-    if (result.error) {
+    if (aliasAwareResult.error) {
       if (hasFallback) {
         continue;
       }
 
       console.error(`\noh-my-opencode: Failed to execute binary.`);
-      console.error(`Error: ${result.error.message}\n`);
+      console.error(`Error: ${aliasAwareResult.error.message}\n`);
       process.exit(2);
     }
 
-    if (result.signal === "SIGILL" && hasFallback) {
+    if (aliasAwareResult.signal === "SIGILL" && hasFallback) {
       continue;
     }
 
-    if (result.signal) {
-      process.exit(getSignalExitCode(result.signal));
+    if (aliasAwareResult.signal) {
+      process.exit(getSignalExitCode(aliasAwareResult.signal));
     }
 
-    process.exit(result.status ?? 1);
+    process.exit(aliasAwareResult.status ?? 1);
   }
 
   process.exit(1);

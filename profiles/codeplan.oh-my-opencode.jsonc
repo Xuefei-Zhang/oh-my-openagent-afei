@@ -1,0 +1,30 @@
+{
+  // Prefer CodePlan-adjacent providers for quick, writing, and general work.
+  "categories": {
+    "quick": {
+      "model": "opencode-go/minimax-m2.5"
+    },
+    "writing": {
+      "model": "opencode-go/kimi-k2.5"
+    },
+    "unspecified-low": {
+      "fallback_models": [
+        "zai-coding-plan/glm-5",
+        "opencode-go/kimi-k2.5",
+        "github-copilot/claude-sonnet-4.6"
+      ]
+    }
+  },
+  "agents": {
+    "librarian": {
+      "fallback_models": [
+        "zai-coding-plan/glm-5",
+        "opencode-go/minimax-m2.5",
+        "github-copilot/claude-sonnet-4.6"
+      ]
+    },
+    "momus": {
+      "model": "zai-coding-plan/glm-5"
+    }
+  }
+}

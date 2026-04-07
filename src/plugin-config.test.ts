@@ -1,5 +1,9 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { mergeConfigs, parseConfigPartially } from "./plugin-config";
+import { loadPluginConfig } from "./plugin-config";
 import type { OhMyOpenCodeConfig } from "./config";
 
 describe("mergeConfigs", () => {
@@ -237,3 +241,58 @@ describe("parseConfigPartially", () => {
     });
   });
 });
+
+describe("loadPluginConfig", () => {
+  let tempRoot = ""
+  let originalConfigDir: string | undefined
+  let originalOverridePath: string | undefined
+
+  beforeEach(() => {
+    tempRoot = join(tmpdir(), `omo-plugin-config-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    mkdirSync(tempRoot, { recursive: true })
+    originalConfigDir = process.env.OPENCODE_CONFIG_DIR
+    originalOverridePath = process.env.OH_MY_OPENCODE_CONFIG_PATH
+    process.env.OPENCODE_CONFIG_DIR = join(tempRoot, "user-config")
+    mkdirSync(process.env.OPENCODE_CONFIG_DIR, { recursive: true })
+    delete process.env.OH_MY_OPENCODE_CONFIG_PATH
+  })
+
+  afterEach(() => {
+    if (originalConfigDir === undefined) delete process.env.OPENCODE_CONFIG_DIR
+    else process.env.OPENCODE_CONFIG_DIR = originalConfigDir
+
+    if (originalOverridePath === undefined) delete process.env.OH_MY_OPENCODE_CONFIG_PATH
+    else process.env.OH_MY_OPENCODE_CONFIG_PATH = originalOverridePath
+
+    rmSync(tempRoot, { recursive: true, force: true })
+  })
+
+  it("prefers OH_MY_OPENCODE_CONFIG_PATH over project and user config files", () => {
+    const projectDir = join(tempRoot, "project")
+    mkdirSync(join(projectDir, ".opencode"), { recursive: true })
+
+    writeFileSync(
+      join(process.env.OPENCODE_CONFIG_DIR!, "oh-my-opencode.jsonc"),
+      JSON.stringify({ agents: { oracle: { model: "user/model" } } }, null, 2),
+      "utf-8",
+    )
+
+    writeFileSync(
+      join(projectDir, ".opencode", "oh-my-opencode.jsonc"),
+      JSON.stringify({ agents: { oracle: { model: "project/model" } } }, null, 2),
+      "utf-8",
+    )
+
+    const overridePath = join(tempRoot, "override.jsonc")
+    writeFileSync(
+      overridePath,
+      JSON.stringify({ agents: { oracle: { model: "override/model" } } }, null, 2),
+      "utf-8",
+    )
+    process.env.OH_MY_OPENCODE_CONFIG_PATH = overridePath
+
+    const result = loadPluginConfig(projectDir, { command: "test" })
+
+    expect(result.agents?.oracle?.model).toBe("override/model")
+  })
+})

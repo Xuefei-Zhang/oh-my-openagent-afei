@@ -27,6 +27,95 @@ describe("resolveCategoryExecution", () => {
 		sisyphusJuniorModel: undefined,
 	})
 
+	test("uses session provider preference when category falls back without an explicit model", async () => {
+		//#given
+		const args = {
+			category: "quick",
+			prompt: "test prompt",
+			description: "Test task",
+			run_in_background: false,
+			load_skills: [],
+		}
+		const executorCtx = createMockExecutorContext()
+		executorCtx.userCategories = {
+			quick: {
+				fallback_models: ["zai-coding-plan/qwen-max"],
+			},
+		}
+		providerModelsSpy?.mockReturnValue({
+			models: {
+				"github-copilot": ["gpt-5.4"],
+				"zai-coding-plan": ["qwen-max"],
+			},
+			connected: ["github-copilot", "zai-coding-plan"],
+			updatedAt: "2026-04-01T00:00:00.000Z",
+		})
+
+		//#when
+		const result = await resolveCategoryExecution(
+			args,
+			executorCtx,
+			undefined,
+			"anthropic/claude-sonnet-4-6",
+			{ providerID: "zai-coding-plan", modelID: "qwen-max" },
+		)
+
+		//#then
+		expect(result.error).toBeUndefined()
+		expect(result.categoryModel).toEqual({
+			providerID: "zai-coding-plan",
+			modelID: "qwen-max",
+		})
+		expect(result.fallbackChain).toEqual([
+			{ providers: ["zai-coding-plan"], model: "qwen-max", variant: undefined },
+		])
+	})
+
+	test("keeps explicit category model when it conflicts with session provider preference", async () => {
+		//#given
+		const args = {
+			category: "quick",
+			prompt: "test prompt",
+			description: "Test task",
+			run_in_background: false,
+			load_skills: [],
+		}
+		const executorCtx = createMockExecutorContext()
+		executorCtx.userCategories = {
+			quick: {
+				model: "github-copilot/gpt-5.4",
+				fallback_models: ["zai-coding-plan/qwen-max"],
+			},
+		}
+		providerModelsSpy?.mockReturnValue({
+			models: {
+				"github-copilot": ["gpt-5.4"],
+				"zai-coding-plan": ["qwen-max"],
+			},
+			connected: ["github-copilot", "zai-coding-plan"],
+			updatedAt: "2026-04-01T00:00:00.000Z",
+		})
+
+		//#when
+		const result = await resolveCategoryExecution(
+			args,
+			executorCtx,
+			undefined,
+			"anthropic/claude-sonnet-4-6",
+			{ providerID: "zai-coding-plan", modelID: "qwen-max" },
+		)
+
+		//#then
+		expect(result.error).toBeUndefined()
+		expect(result.categoryModel).toEqual({
+			providerID: "github-copilot",
+			modelID: "gpt-5.4",
+		})
+		expect(result.fallbackChain).toEqual([
+			{ providers: ["zai-coding-plan"], model: "qwen-max", variant: undefined },
+		])
+	})
+
 	test("returns clear error when category exists but required model is not available", async () => {
 		//#given
 		const args = {

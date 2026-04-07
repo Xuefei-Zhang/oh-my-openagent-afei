@@ -17,7 +17,8 @@ export async function resolveSubagentExecution(
   args: DelegateTaskArgs,
   executorCtx: ExecutorContext,
   parentAgent: string | undefined,
-  categoryExamples: string
+  categoryExamples: string,
+  sessionModelPreference?: { providerID: string; modelID: string },
 ): Promise<{ agentToUse: string; categoryModel: { providerID: string; modelID: string; variant?: string } | undefined; fallbackChain?: FallbackEntry[]; error?: string }> {
   const { client, agentOverrides, userCategories } = executorCtx
 
@@ -122,6 +123,8 @@ Create the work plan directly - that's your job as the planning agent.`,
         fallbackChain: agentRequirement?.fallbackChain,
         availableModels,
         systemDefaultModel: undefined,
+        preferredProviderID: sessionModelPreference?.providerID,
+        enforcePreferredProviderForExplicitModel: agentOverride?.model === undefined,
       })
 
       if (resolution) {
@@ -136,7 +139,7 @@ Create the work plan directly - that's your job as the planning agent.`,
         ?? normalizedMatchedModel?.providerID
         ?? "opencode"
       const configuredFallbackChain = buildFallbackChainFromModels(
-        normalizedAgentFallbackModels,
+        normalizedAgentFallbackModels ?? (sessionModelPreference ? [`${sessionModelPreference.providerID}/${sessionModelPreference.modelID}`] : undefined),
         defaultProviderID,
       )
       fallbackChain = configuredFallbackChain ?? agentRequirement?.fallbackChain

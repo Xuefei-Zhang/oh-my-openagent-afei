@@ -191,7 +191,14 @@ export function createDelegateTask(options: DelegateTaskToolOptions): ToolDefini
       let maxPromptTokens: number | undefined
 
       if (args.category) {
-        const resolution = await resolveCategoryExecution(args, options, inheritedModel, systemDefaultModel)
+        const sessionPreference = parentContext.preferredModel
+        const resolution = await resolveCategoryExecution(
+          args,
+          options,
+          inheritedModel,
+          systemDefaultModel,
+          sessionPreference,
+        )
         if (resolution.error) {
           return resolution.error
         }
@@ -230,7 +237,13 @@ export function createDelegateTask(options: DelegateTaskToolOptions): ToolDefini
           return executeUnstableAgentTask(args, ctx, options, parentContext, agentToUse, categoryModel, systemContent, actualModel)
         }
       } else {
-        const resolution = await resolveSubagentExecution(args, options, parentContext.agent, categoryExamples)
+        const resolution = await resolveSubagentExecution(
+          args,
+          options,
+          parentContext.agent,
+          categoryExamples,
+          parentContext.preferredModel,
+        )
         if (resolution.error) {
           return resolution.error
         }
