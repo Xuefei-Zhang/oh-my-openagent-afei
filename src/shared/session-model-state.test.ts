@@ -1,7 +1,19 @@
-import { describe, expect, test } from "bun:test"
-import { clearSessionModel, getSessionModel, setSessionModel } from "./session-model-state"
+import { beforeEach, describe, expect, test } from "bun:test"
+import {
+  clearSessionModel,
+  getSessionModel,
+  getSessionModelPreference,
+  setSessionModel,
+  setSessionModelPreference,
+} from "./session-model-state"
 
 describe("session-model-state", () => {
+  beforeEach(() => {
+    clearSessionModel("ses_test")
+    clearSessionModel("ses_clear")
+    clearSessionModel("ses_preference")
+  })
+
   test("stores and retrieves a session model", () => {
     //#given
     const sessionID = "ses_test"
@@ -26,5 +38,39 @@ describe("session-model-state", () => {
 
     //#then
     expect(getSessionModel(sessionID)).toBeUndefined()
+  })
+
+  test("stores and retrieves a preferred session model separately", () => {
+    //#given
+    const sessionID = "ses_preference"
+
+    //#when
+    setSessionModelPreference(sessionID, {
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
+
+    //#then
+    expect(getSessionModelPreference(sessionID)).toEqual({
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
+  })
+
+  test("clears preferred session model along with observed session model", () => {
+    //#given
+    const sessionID = "ses_preference"
+    setSessionModel(sessionID, { providerID: "github-copilot", modelID: "gpt-5.4" })
+    setSessionModelPreference(sessionID, {
+      providerID: "zai-coding-plan",
+      modelID: "qwen-max",
+    })
+
+    //#when
+    clearSessionModel(sessionID)
+
+    //#then
+    expect(getSessionModel(sessionID)).toBeUndefined()
+    expect(getSessionModelPreference(sessionID)).toBeUndefined()
   })
 })
